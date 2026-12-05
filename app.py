@@ -191,4 +191,3 @@ elif page == 'Kết luận':
     st.dataframe(results)
     st.write('Mô hình có MAE thấp nhất: ' + results.loc[results['MAE'].idxmin(), 'Mô hình'])
     st.write('Mô hình có R² cao nhất: ' + results.loc[results['R²'].idxmax(), 'Mô hình'])
-    st.caption('Kết quả chỉ mang tính minh họa trên một tập kiểm tra nhỏ, gồm các cầu thủ đã ghi bàn. Không đại diện cho toàn bộ cầu thủ World Cup.')
