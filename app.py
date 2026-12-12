@@ -35,7 +35,22 @@ if len(df) < 10:
 X = df[['Minutes played']]
 y = df['Goals']
 train, test = train_test_split(df.index, test_size=0.2, random_state=42)
-X_multi = pd.get_dummies(df[['Minutes played', 'Nationality']], columns=['Nationality'], dtype=int)
+counts = df.loc[train, 'Nationality'].value_counts()
+common = counts[counts >= 4].index
+
+def encode(data):
+    features = data[['Minutes played', 'Nationality']].copy()
+    features['Nationality'] = features['Nationality'].where(features['Nationality'].isin(common), 'Other')
+    return pd.get_dummies(features, columns=['Nationality'], dtype=int)
+
+# Cố định cột mã hóa theo tập huấn luyện, kể cả khi dự đoán một dòng.
+X_multi_train = encode(df.loc[train])
+feature_columns = X_multi_train.columns.drop(sorted(c for c in X_multi_train.columns if c.startswith('Nationality_'))[0]) if any(c.startswith('Nationality_') for c in X_multi_train.columns) else X_multi_train.columns
+
+def transform(data):
+    return encode(data).reindex(columns=feature_columns, fill_value=0)
+
+X_multi = transform(df)
 model = LinearRegression().fit(X.loc[train], y.loc[train])
 model_multi = LinearRegression().fit(X_multi.loc[train], y.loc[train])
 pred = model.predict(X.loc[test])
@@ -157,19 +172,54 @@ elif page == 'Dự đoán đa biến':
     st.title('Hồi quy tuyến tính đa biến')
     st.write('Câu hỏi: Thời gian thi đấu và quốc tịch có thể dự đoán số bàn thắng không?')
     st.write('X: Minutes played và Nationality (One-Hot Encoding); y: Goals.')
-    st.caption('Không dùng Min/goal vì được tính từ Goals. Quốc tịch có nhiều nhóm nhỏ nên mô hình dễ quá khớp.')
-    st.dataframe(results.iloc[[1]])
+    st.caption('Không dùng Min/goal vì được tính từ Goals. Quốc tịch có dưới 4 cầu thủ trong tập huấn luyện được gộp thành Other.')
+    st.write('Nhóm quốc tịch giữ riêng:', ', '.join(common))
+    st.subheader('1. Phân chia dữ liệu 80% và 20%')
+    a, b = st.columns(2)
+    a.metric('Huấn luyện (80%)', len(train))
+    b.metric('Kiểm tra (20%)', len(test))
+    fields = ['Players', 'Nationality', 'Minutes played', 'Goals']
+    st.write('Tập huấn luyện')
+    st.dataframe(df.loc[train, fields].reset_index(drop=True))
+    st.write('Tập kiểm tra')
+    st.dataframe(df.loc[test, fields].reset_index(drop=True))
+    st.subheader('2. Huấn luyện và kiểm tra')
+    st.code('model_multi.fit(X_multi.loc[train], y.loc[train])\npred_multi = model_multi.predict(X_multi.loc[test])')
+    st.write('Hệ số chặn:', model_multi.intercept_)
+    st.dataframe(pd.DataFrame({'Biến': X_multi.columns, 'Hệ số': model_multi.coef_}))
+    pred_train = model_multi.predict(X_multi.loc[train])
+    metrics = []
+    for label, indices, predictions in [('Huấn luyện (80%)', train, pred_train), ('Kiểm tra (20%)', test, pred_multi)]:
+        actual = y.loc[indices]
+        table = df.loc[indices, fields].copy()
+        table['Predicted Goals'] = predictions
+        table['Absolute Error'] = abs(actual - predictions)
+        table['Squared Error'] = (actual - predictions)**2
+        st.write(label)
+        st.dataframe(table.round(4).reset_index(drop=True))
+        sse = ((actual - predictions)**2).sum()
+        sst = ((actual - actual.mean())**2).sum()
+        metrics.append({'Tập dữ liệu': label, 'SSE': sse, 'SST': sst, 'MAE': mean_absolute_error(actual, predictions), 'R²': r2_score(actual, predictions)})
+    st.subheader('3. Đánh giá mô hình')
+    st.latex(r'R^2 = 1 - \frac{SSE}{SST}')
+    st.dataframe(pd.DataFrame(metrics).round(4))
+    for m in metrics:
+        st.write(f"{m['Tập dữ liệu']}: R² = 1 - {m['SSE']:.4f} / {m['SST']:.4f} = {m['R²']:.4f}" if m['SST'] else 'SST bằng 0; công thức R² không xác định.')
     fig, ax = plt.subplots()
-    ax.scatter(y.loc[test], pred_multi)
-    lo, hi = min(y.loc[test].min(), pred_multi.min()), max(y.loc[test].max(), pred_multi.max())
-    ax.plot([lo, hi], [lo, hi], 'r--')
+    ax.scatter(y.loc[train], pred_train, label='Training (80%)', alpha=0.6)
+    ax.scatter(y.loc[test], pred_multi, label='Testing (20%)')
+    lo = min(y.min(), pred_train.min(), pred_multi.min())
+    hi = max(y.max(), pred_train.max(), pred_multi.max())
+    ax.plot([lo, hi], [lo, hi], 'r--', label='Ideal prediction')
     ax.set(xlabel='Actual goals', ylabel='Predicted goals')
+    ax.legend()
     st.pyplot(fig)
     plt.close(fig)
+    st.subheader('4. Dự đoán số bàn thắng')
     country = st.selectbox('Quốc tịch (có trong tập huấn luyện)', sorted(df.loc[train, 'Nationality'].unique().tolist()))
     minutes = st.number_input('Số phút thi đấu', min_value=int(X.min().iloc[0]), max_value=int(X.max().iloc[0]), value=int(X.median().iloc[0]))
     line = np.linspace(X.min().iloc[0], X.max().iloc[0], 100)
-    inputs = pd.get_dummies(pd.DataFrame({'Minutes played': line, 'Nationality': [country]*len(line)}), columns=['Nationality'], dtype=int).reindex(columns=X_multi.columns, fill_value=0)
+    inputs = transform(pd.DataFrame({'Minutes played': line, 'Nationality': [country]*len(line)}))
     fig, ax = plt.subplots()
     subset = df[df['Nationality'] == country]
     ax.scatter(subset['Minutes played'], subset['Goals'])
@@ -177,7 +227,7 @@ elif page == 'Dự đoán đa biến':
     ax.set(xlabel='Minutes played', ylabel='Goals', title=country)
     st.pyplot(fig)
     plt.close(fig)
-    new = pd.get_dummies(pd.DataFrame({'Minutes played': [minutes], 'Nationality': [country]}), columns=['Nationality'], dtype=int).reindex(columns=X_multi.columns, fill_value=0)
+    new = transform(pd.DataFrame({'Minutes played': [minutes], 'Nationality': [country]}))
     st.write(f'Số bàn thắng dự đoán: {model_multi.predict(new)[0]:.2f}')
     st.caption('Đường hồi quy theo thời gian khi giữ cố định quốc tịch. Kết quả có thể là số lẻ hoặc âm do đặc điểm hồi quy tuyến tính.')
 
@@ -191,3 +241,4 @@ elif page == 'Kết luận':
     st.dataframe(results)
     st.write('Mô hình có MAE thấp nhất: ' + results.loc[results['MAE'].idxmin(), 'Mô hình'])
     st.write('Mô hình có R² cao nhất: ' + results.loc[results['R²'].idxmax(), 'Mô hình'])
+    st.caption('R² có thể âm. Cách gộp quốc tịch đã được thử trên bộ dữ liệu hiện tại; kết quả chỉ mang tính minh họa, chưa được xác nhận trên dữ liệu độc lập.')
