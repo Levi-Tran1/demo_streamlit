@@ -69,7 +69,7 @@ if page == 'Trang chủ':
     st.write('Tìm hiểu đặc điểm ghi bàn và mối liên hệ giữa thời gian thi đấu với số bàn thắng của cầu thủ.')
     st.header('Chức năng')
     st.markdown('1. Khám phá dữ liệu cầu thủ\n2. Trả lời câu hỏi định tính và định lượng\n3. Phân tích đơn biến\n4. Phân tích tương quan\n5. Dự đoán đơn biến và đa biến\n6. So sánh mô hình')
-    st.caption('Nguồn dữ liệu: Statbunker – FIFA World Cup 2022')
+    # st.caption('Nguồn dữ liệu: Statbunker – FIFA World Cup 2022')
 
 elif page == 'Dữ liệu cầu thủ':
     st.title('Dữ liệu cầu thủ')
@@ -143,7 +143,7 @@ elif page == 'Phân tích tương quan':
     st.subheader('Nhận xét')
     st.write(f'- Tương quan giữa thời gian thi đấu và số bàn thắng: {correlations["Minutes played"]:.2f}.')
     st.write(f'- Tương quan giữa số phút/bàn và số bàn thắng: {correlations["Min/goal"]:.2f}.')
-    st.caption('Tương quan không chứng minh quan hệ nhân quả. Min/goal được tính từ thời gian thi đấu và số bàn thắng.')
+    # st.caption('Tương quan không chứng minh quan hệ nhân quả. Min/goal được tính từ thời gian thi đấu và số bàn thắng.')
 
     st.subheader('Biểu đồ phân tán')
     fig, ax = plt.subplots()
@@ -172,7 +172,7 @@ elif page == 'Dự đoán đa biến':
     st.title('Hồi quy tuyến tính đa biến')
     st.write('Câu hỏi: Thời gian thi đấu và quốc tịch có thể dự đoán số bàn thắng không?')
     st.write('X: Minutes played và Nationality (One-Hot Encoding); y: Goals.')
-    st.caption('Không dùng Min/goal vì được tính từ Goals. Quốc tịch có dưới 4 cầu thủ trong tập huấn luyện được gộp thành Other.')
+    # st.caption('Không dùng Min/goal vì được tính từ Goals. Quốc tịch có dưới 4 cầu thủ trong tập huấn luyện được gộp thành Other.')
     st.write('Nhóm quốc tịch giữ riêng:', ', '.join(common))
     st.subheader('1. Phân chia dữ liệu 80% và 20%')
     a, b = st.columns(2)
@@ -229,7 +229,7 @@ elif page == 'Dự đoán đa biến':
     plt.close(fig)
     new = transform(pd.DataFrame({'Minutes played': [minutes], 'Nationality': [country]}))
     st.write(f'Số bàn thắng dự đoán: {model_multi.predict(new)[0]:.2f}')
-    st.caption('Đường hồi quy theo thời gian khi giữ cố định quốc tịch. Kết quả có thể là số lẻ hoặc âm do đặc điểm hồi quy tuyến tính.')
+    # st.caption('Đường hồi quy theo thời gian khi giữ cố định quốc tịch. Kết quả có thể là số lẻ hoặc âm do đặc điểm hồi quy tuyến tính.')
 
 elif page == 'Kết luận':
     st.title('Kết luận')
@@ -241,4 +241,4 @@ elif page == 'Kết luận':
     st.dataframe(results)
     st.write('Mô hình có MAE thấp nhất: ' + results.loc[results['MAE'].idxmin(), 'Mô hình'])
     st.write('Mô hình có R² cao nhất: ' + results.loc[results['R²'].idxmax(), 'Mô hình'])
-    st.caption('R² có thể âm. Cách gộp quốc tịch đã được thử trên bộ dữ liệu hiện tại; kết quả chỉ mang tính minh họa, chưa được xác nhận trên dữ liệu độc lập.')
+    # st.caption('R² có thể âm. Cách gộp quốc tịch đã được thử trên bộ dữ liệu hiện tại; kết quả chỉ mang tính minh họa, chưa được xác nhận trên dữ liệu độc lập.')
